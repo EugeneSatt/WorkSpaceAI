@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum NodeType {
+  document
+  checklist
+  image
+  video
+  file
+}
+
+enum ConnectionType {
+  association
+  dependency
+  reference
+}
+
+model Space {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  nodes     Node[]
+
+  @@index([createdAt])
+}
+
+model Node {
+  id                  String        @id @default(uuid()) @db.Uuid
+  spaceId             String        @db.Uuid
+  type                NodeType
+  title               String
+  content             Json          @default("{}")
+  position            Json          @default("{\"x\":0,\"y\":0}")
+  metadata            Json          @default("{}")
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  space               Space         @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  outgoingConnections Connection[]  @relation("OutgoingConnections")
+  incomingConnections Connection[]  @relation("IncomingConnections")
+
+  @@index([spaceId, createdAt])
+  @@index([spaceId, title])
+}
+
+model Connection {
+  id         String         @id @default(uuid()) @db.Uuid
+  fromNodeId String         @db.Uuid
+  toNodeId   String         @db.Uuid
+  type       ConnectionType
+  label      String         @default("")
+  createdAt  DateTime       @default(now())
+  fromNode   Node           @relation("OutgoingConnections", fields: [fromNodeId], references: [id], onDelete: Cascade)
+  toNode     Node           @relation("IncomingConnections", fields: [toNodeId], references: [id], onDelete: Cascade)
+
+  @@index([fromNodeId])
+  @@index([toNodeId])
+  @@index([type])
+}
